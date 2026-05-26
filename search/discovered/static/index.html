@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Compressor Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+
+<style>
+/* ── Variables ── */
+:root {
+  --bg:        #0b0d10;
+  --surface:   #111419;
+  --surface2:  #181c23;
+  --border:    #222733;
+  --border2:   #2d3445;
+  --accent:    #4af0a1;
+  --accent2:   #5b8fff;
+  --accent3:   #ff6b6b;
+  --accent4:   #ffc96b;
+  --text:      #d8dce8;
+  --text-dim:  #6b748a;
+  --text-muted:#3d4459;
+  --mono:      'Space Mono', monospace;
+  --sans:      'DM Sans', sans-serif;
+  --radius:    6px;
+  --glow:      0 0 20px rgba(74,240,161,0.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* Subtle grid texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(74,240,161,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74,240,161,0.02) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── Layout ── */
+.app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── Header ── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(11,13,16,0.8);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+.header-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+}
+.loaded-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.loaded-badge .dot { width:6px; height:6px; border-radius:50%; background: var(--accent); }
+
+/* ── Main columns ── */
+.main {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 0;
+  flex: 1;
+}
+
+/* ── Left panel: input + controls ── */
+.panel-left {
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.panel-section {
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel-label::before {
+  content: '//';
+  color: var(--accent);
+  opacity: 0.7;
+}
+
+textarea#input-text {
+  width: 100%;
+  min-height: 200px;
+  max-height: 360px;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+textarea#input-text:focus {
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+textarea#input-text::placeholder { color: var(--text-muted); }
+
+.text-stats {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
+}
+.stat-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.stat-pill span { color: var(--accent); font-weight: 700; }
+
+/* Run button */
+.btn-run {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 20px;
+  background: var(--accent);
+  color: #050807;
+  border: none;
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 12px;
+}
+.btn-run:hover { background: #6ffbb5; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(74,240,161,0.3); }
+.btn-run:active { transform: translateY(0); }
+.btn-run:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn-run .spinner { display: none; width:14px; height:14px; border:2px solid rgba(0,0,0,0.3); border-top-color:#050807; border-radius:50%; animation:spin 0.6s linear infinite; }
+.btn-run.loading .spinner { display: block; }
+.btn-run.loading .btn-text { display: none; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* ── Rank selector ── */
+.rank-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 2px;
+}
+.rank-btn {
+  padding: 6px 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.rank-btn:hover { border-color: var(--border2); color: var(--text); }
+.rank-btn.active {
+  background: rgba(74,240,161,0.08);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rank-btn.has-error { border-color: var(--accent3); color: var(--accent3); opacity: 0.6; }
+.rank-btn.not-loaded { opacity: 0.5; }
+.rank-btn .rank-num { font-size: 11px; font-weight: 700; }
+.rank-btn .rank-ratio { font-size: 9px; color: var(--text-muted); margin-top: 1px; }
+.rank-btn.active .rank-ratio { color: rgba(74,240,161,0.6); }
+
+.selector-controls {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.btn-sm {
+  padding: 4px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.12s;
+  letter-spacing: 0.04em;
+}
+.btn-sm:hover { color: var(--text); border-color: var(--text-muted); }
+
+/* ── Right panel: results ── */
+.panel-right {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.results-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.results-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.view-toggle {
+  display: flex;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px;
+}
+.view-btn {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.12s;
+  letter-spacing: 0.06em;
+}
+.view-btn.active { background: var(--surface2); color: var(--text); }
+
+/* Results area */
+.results-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Result card ── */
+.result-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.2s;
+  animation: cardIn 0.25s ease forwards;
+}
+@keyframes cardIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+.result-card:hover { border-color: var(--border2); }
+.result-card.selected { border-color: var(--accent); box-shadow: var(--glow); }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+}
+.card-rank {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 48px;
+  letter-spacing: 0.04em;
+}
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+.tag-ratio { background: rgba(91,143,255,0.12); color: var(--accent2); border: 1px solid rgba(91,143,255,0.25); }
+.tag-tokens { background: rgba(255,201,107,0.1); color: var(--accent4); border: 1px solid rgba(255,201,107,0.2); }
+.tag-speed { background: rgba(74,240,161,0.08); color: var(--accent); border: 1px solid rgba(74,240,161,0.2); }
+.tag-error { background: rgba(255,107,107,0.1); color: var(--accent3); border: 1px solid rgba(255,107,107,0.2); }
+.tag-bin { background: rgba(255,255,255,0.04); color: var(--text-dim); border: 1px solid var(--border); }
+
+.card-toggle { color: var(--text-muted); font-size: 16px; transition: transform 0.2s; }
+.card-toggle.open { transform: rotate(180deg); }
+
+.card-body {
+  padding: 14px;
+  display: none;
+}
+.card-body.open { display: block; }
+
+.output-text {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.error-text {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent3);
+  background: rgba(255,107,107,0.05);
+  border: 1px solid rgba(255,107,107,0.15);
+  border-radius: 4px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+/* ── Ratio bar ── */
+.ratio-bar-wrap { margin-top: 10px; }
+.ratio-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+.ratio-bar-track {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ratio-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ── Comparison grid view ── */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.compare-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  animation: cardIn 0.25s ease forwards;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.compare-card:hover { border-color: var(--border2); }
+.compare-card.selected { border-color: var(--accent); }
+.compare-card-rank {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.compare-card-text {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.6;
+  max-height: 80px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  margin-bottom: 10px;
+}
+.compare-card-stats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Empty / loading states ── */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  gap: 12px;
+  padding: 60px 20px;
+  text-align: center;
+}
+.empty-icon { font-size: 32px; opacity: 0.4; }
+.empty-hint { font-size: 11px; color: var(--text-muted); line-height: 1.7; max-width: 280px; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .main { grid-template-columns: 1fr; }
+  .panel-left { border-right: none; border-bottom: 1px solid var(--border); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    COMPRESSOR LAB
+  </div>
+  <div class="header-meta">
+    <div class="loaded-badge">
+      <div class="dot"></div>
+      <span id="loaded-count">— / 20</span> compressors
+    </div>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Left panel -->
+  <div class="panel-left">
+
+    <!-- Input -->
+    <div class="panel-section">
+      <div class="panel-label">Input Text</div>
+      <textarea id="input-text" placeholder="Paste any text here. Each selected compressor will process it in parallel and display the compressed output with live compression ratio…" autocomplete="off" spellcheck="false"></textarea>
+      <div class="text-stats">
+        <div class="stat-pill">tokens: <span id="src-count">0</span></div>
+        <div class="stat-pill">chars: <span id="src-chars">0</span></div>
+      </div>
+      <button class="btn-run" id="run-btn" onclick="runAll()">
+        <div class="spinner"></div>
+        <span class="btn-text">▶ RUN ALL SELECTED</span>
+      </button>
+    </div>
+
+    <!-- Rank selector -->
+    <div class="panel-section" style="flex:1; overflow-y:auto;">
+      <div class="panel-label">Select Compressors</div>
+      <div class="selector-controls">
+        <button class="btn-sm" onclick="selectAll()">ALL</button>
+        <button class="btn-sm" onclick="selectNone()">NONE</button>
+        <button class="btn-sm" onclick="selectByBin(0)">BIN 0</button>
+      </div>
+      <div class="rank-grid" id="rank-grid">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="panel-right">
+    <div class="results-header">
+      <div class="results-title" id="results-title">Awaiting input…</div>
+      <div class="view-toggle">
+        <button class="view-btn active" id="view-list-btn" onclick="setView('list')">LIST</button>
+        <button class="view-btn" id="view-grid-btn" onclick="setView('grid')">GRID</button>
+      </div>
+    </div>
+    <div class="results-body" id="results-body">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">⌥</div>
+        <div>Select compressors + enter text</div>
+        <div class="empty-hint">Results show actual compression ratio, token counts, and processing time for each rank — computed live from your input.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let compressors = [];     // from /api/compressors
+let selectedRanks = new Set();
+let lastResults = {};
+let lastSrcTokens = 0;
+let currentView = 'list';
+let openCards = new Set();  // which rank cards are expanded in list view
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const res = await fetch('/api/compressors');
+    compressors = await res.json();
+    document.getElementById('loaded-count').textContent =
+      `${compressors.filter(c=>c.loaded).length} / ${compressors.length}`;
+    renderRankGrid();
+    selectAll();
+  } catch(e) {
+    document.getElementById('loaded-count').textContent = 'server offline';
+  }
+}
+
+// ── Rank grid ────────────────────────────────────────────────────────────────
+function renderRankGrid() {
+  const grid = document.getElementById('rank-grid');
+  grid.innerHTML = '';
+  for (const c of compressors) {
+    const btn = document.createElement('button');
+    btn.className = 'rank-btn' +
+      (!c.loaded ? ' not-loaded' : '') +
+      (c.load_error ? ' has-error' : '');
+    btn.id = `rank-btn-${c.rank}`;
+    btn.onclick = () => toggleRank(c.rank, c.loaded);
+    btn.innerHTML = `<div class="rank-num">R${String(c.rank).padStart(2,'0')}</div>
+      <div class="rank-ratio">${c.declared_ratio ? c.declared_ratio+'x' : 'n/a'}</div>`;
+    btn.title = c.filename;
+    grid.appendChild(btn);
+  }
+}
+
+function toggleRank(rank, loaded) {
+  if (selectedRanks.has(rank)) selectedRanks.delete(rank);
+  else selectedRanks.add(rank);
+  updateRankBtns();
+}
+
+function updateRankBtns() {
+  for (const c of compressors) {
+    const btn = document.getElementById(`rank-btn-${c.rank}`);
+    if (btn) btn.classList.toggle('active', selectedRanks.has(c.rank));
+  }
+}
+
+function selectAll() {
+  compressors.forEach(c=>selectedRanks.add(c.rank));
+  updateRankBtns();
+}
+function selectNone() { selectedRanks.clear(); updateRankBtns(); }
+function selectByBin(bin) {
+  compressors.filter(c=>c.loaded && c.bin===bin).forEach(c=>selectedRanks.add(c.rank));
+  updateRankBtns();
+}
+
+// ── Text stats ───────────────────────────────────────────────────────────────
+document.getElementById('input-text')?.addEventListener('input', function() {
+  const txt = this.value;
+  document.getElementById('src-count').textContent = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+  document.getElementById('src-chars').textContent = txt.length;
+});
+
+// ── Run ──────────────────────────────────────────────────────────────────────
+async function runAll() {
+  const text = document.getElementById('input-text').value.trim();
+  if (!text) { showEmpty('Enter some text first.'); return; }
+  if (selectedRanks.size === 0) { showEmpty('Select at least one compressor.'); return; }
+
+  const btn = document.getElementById('run-btn');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  document.getElementById('results-title').textContent = 'Running…';
+  document.getElementById('empty-state')?.remove();
+
+  try {
+    const res = await fetch('/api/compress', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ text, ranks: Array.from(selectedRanks) })
+    });
+    const data = await res.json();
+    lastResults = data.results;
+    lastSrcTokens = data.src_tokens;
+    renderResults(data);
+    document.getElementById('results-title').textContent =
+      `${Object.keys(data.results).length} results — input: ${data.src_tokens} tokens`;
+  } catch(e) {
+    document.getElementById('results-title').textContent = 'Error: ' + e.message;
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function renderResults(data) {
+  const body = document.getElementById('results-body');
+  body.innerHTML = '';
+
+  const ranks = Object.keys(data.results).map(Number).sort((a,b)=>a-b);
+  const srcN = data.src_tokens;
+
+  // Find max ratio for bar scaling
+  const maxRatio = Math.max(...ranks.map(r => data.results[r].actual_ratio || 0), 1);
+
+  if (currentView === 'list') {
+    for (const rank of ranks) {
+      const r = data.results[rank];
+      const c = compressors.find(c=>c.rank===rank) || {};
+      const isOpen = openCards.has(rank);
+      body.appendChild(makeListCard(rank, r, c, srcN, maxRatio, isOpen));
+    }
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'compare-grid';
+    for (const rank of ranks) {
+      const r = data.results[rank];
+      const c = compressors.find(c=>c.rank===rank) || {};
+      grid.appendChild(makeGridCard(rank, r, c));
+    }
+    body.appendChild(grid);
+  }
+}
+
+function makeListCard(rank, r, c, srcN, maxRatio, isOpen) {
+  const card = document.createElement('div');
+  card.className = 'result-card';
+  card.id = `card-${rank}`;
+
+  const hasError = !!r.error;
+  const actualRatio = (r.out_tokens && srcN) ? (srcN / r.out_tokens) : r.actual_ratio;
+  const ratioStr = actualRatio ? actualRatio.toFixed(3)+'x' : '—';
+  const declaredStr = r.declared_ratio ? r.declared_ratio+'x' : '—';
+  const speedStr = r.elapsed_ms !== undefined ? `${r.elapsed_ms}ms` : '';
+  const pct = actualRatio ? Math.min(100, (actualRatio / (maxRatio * 1.1)) * 100) : 0;
+
+  card.innerHTML = `
+    <div class="card-header" onclick="toggleCard(${rank})">
+      <span class="card-rank">RANK ${String(rank).padStart(2,'0')}</span>
+      <div class="card-meta">
+        <span class="tag tag-bin">bin${c.bin ?? '?'}</span>
+        ${hasError
+          ? '<span class="tag tag-error">ERROR</span>'
+          : `<span class="tag tag-ratio">actual ${ratioStr}</span>
+             <span class="tag tag-ratio" style="opacity:0.6">declared ${declaredStr}</span>
+             <span class="tag tag-tokens">${r.out_tokens} tok</span>
+             ${speedStr ? `<span class="tag tag-speed">${speedStr}</span>` : ''}`
+        }
+      </div>
+      <div class="card-toggle ${isOpen?'open':''}">⌄</div>
+    </div>
+    <div class="card-body ${isOpen?'open':''}">
+      ${hasError
+        ? `<div class="error-text">${escHtml(r.error)}</div>`
+        : `<div class="output-text">${escHtml(r.output || '')}</div>
+           <div class="ratio-bar-wrap">
+             <div class="ratio-bar-label">
+               <span>compression ratio</span>
+               <span>${srcN} input → ${r.out_tokens} output tokens = ${ratioStr}</span>
+             </div>
+             <div class="ratio-bar-track">
+               <div class="ratio-bar-fill" style="width:${pct}%"></div>
+             </div>
+           </div>`
+      }
+    </div>
+  `;
+  return card;
+}
+
+function makeGridCard(rank, r, c) {
+  const card = document.createElement('div');
+  card.className = 'compare-card';
+  const ratioStr = r.actual_ratio ? r.actual_ratio.toFixed(2)+'x' : 'ERR';
+  const preview = r.output ? r.output.substring(0, 200) : (r.error ? '[error]' : '');
+  card.innerHTML = `
+    <div class="compare-card-rank">
+      <span>RANK ${String(rank).padStart(2,'0')}</span>
+      <span class="tag tag-ratio">${ratioStr}</span>
+    </div>
+    <div class="compare-card-text">${escHtml(preview)}</div>
+    <div class="compare-card-stats">
+      <span class="tag tag-tokens">${r.out_tokens ?? '—'} tok</span>
+      <span class="tag tag-bin">bin${c.bin ?? '?'}</span>
+      ${r.elapsed_ms !== undefined ? `<span class="tag tag-speed">${r.elapsed_ms}ms</span>` : ''}
+    </div>
+  `;
+  card.onclick = () => {
+    // switch to list and expand this card
+    setView('list');
+    setTimeout(() => {
+      openCards.add(rank);
+      const el = document.getElementById(`card-${rank}`);
+      if (el) { el.scrollIntoView({behavior:'smooth', block:'center'}); renderResults({results: lastResults, src_tokens: lastSrcTokens}); }
+    }, 50);
+  };
+  return card;
+}
+
+function toggleCard(rank) {
+  if (openCards.has(rank)) openCards.delete(rank);
+  else openCards.add(rank);
+  const body = document.querySelector(`#card-${rank} .card-body`);
+  const toggle = document.querySelector(`#card-${rank} .card-toggle`);
+  if (body) body.classList.toggle('open', openCards.has(rank));
+  if (toggle) toggle.classList.toggle('open', openCards.has(rank));
+}
+
+// ── View toggle ──────────────────────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  document.getElementById('view-list-btn').classList.toggle('active', v==='list');
+  document.getElementById('view-grid-btn').classList.toggle('active', v==='grid');
+  if (Object.keys(lastResults).length > 0) {
+    const srcN = parseInt(document.getElementById('src-count').textContent) || 0;
+    renderResults({ results: lastResults, src_tokens: lastSrcTokens });
+  }
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function showEmpty(msg) {
+  const body = document.getElementById('results-body');
+  body.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠</div><div>${msg}</div></div>`;
+}
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Keyboard shortcut ────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runAll();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  init();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+# OpenEvolve config for the single-ceiling compressor search.
+#
+# LLM ensemble served through proxy (OpenAI-compatible). Tier weights:
+#   weak    deepseek-v4-flash         40%   shallow local tweaks (cheap, fast)
+#   medium  gemini-3.1-pro-preview    35%   diff-format-friendly mid tier
+#
+# Compression diversity is carried 100% by the MAP-Elites `comp_ratio` axis
+# (8 bins, range [1.0, 10.0]). Each cell stores the best-acc candidate for
+# that compression regime → grid scan = Pareto frontier sample. Hard-reject
+# s_len outside [1.3, 10.0] (1.3 closes the no-compression cheat, 10.0 is
+# the user-specified ceiling). run.py preflight pre-seeds
+# feature_stats[comp_ratio] = [1.0, 10.0] so the minmax scaler's bin edges
+# stay anchored from iter 0.
+
+max_iterations: 10
+checkpoint_interval: 5
+log_level: INFO
+random_seed: 42
+language: python
+file_suffix: .py
+
+# Evolution protocol — EVOLVE-BLOCK with diff-based updates.
+diff_based_evolution: true
+max_code_length: 20000
+
+# --- LLM ensemble (proxy, OpenAI-compatible) ---
+# env vars (same as run_experiment_mb.py). Models updated per user spec:
+#   primary  = gpt-5.4-mini (weak, 40%)
+#   secondary= deepseek-v4-pro (medium, 35%)
+#   strong   = gpt-5.5 (injected in run.py, 25%)
+llm:
+  api_base: "${PROXY_BASE_URL}"
+  api_key: "${PROXY_API_KEY}"
+  temperature: 0.7
+  max_tokens: 16000
+  # 360s inner LLM timeout — tiers can take 60–120s on long-context inputs.
+  # Needs to be < evaluator.timeout (2700s post-v12) so a slow LLM call fails
+  # fast rather than blocking the cascade window.
+  timeout: 360
+  retries: 3
+  retry_delay: 5
+
+  primary_model: "gpt-5.4-mini"
+  primary_model_weight: 0.40
+  secondary_model: "deepseek-v4-pro"
+  secondary_model_weight: 0.35
+
+  # Ensemble rebuild happens in run.py preflight so we can inject the strong
+  # tier at 10% alongside primary/secondary. Cannot express 3 models via the
+  # primary/secondary dataclass here — see `run.py`.
+
+# --- Prompt ---
+prompt:
+  # Override the default template dir to point at our EVOLVE-BLOCK + spaCy
+  # catalog prompt. run.py resolves this to an absolute path before the
+  # TemplateManager reads it (so it's resilient to cwd).
+  # Path is resolved relative to this yaml's parent dir by load_config.
+  template_dir: "prompt_overrides"
+
+  # Keep default system_message placeholder; template_dir/system_message.txt
+  # supplies the real text.
+  system_message: "system_message"
+
+  num_top_programs: 3
+  # candidates have lower absolute acc than low-comp ones, so they rarely enter
+  # the top slot. The diverse slot is the ONLY channel exposing high-comp
+  # seeds to the mutator. 6 slots ≈ 8% per-candidate exposure probability
+  # per prompt (vs 5% at 4). Going above 8 dilutes the top signal.
+  num_diverse_programs: 6
+  use_template_stochasticity: true
+  include_artifacts: true
+  max_artifact_bytes: 8192
+
+# --- MAP-Elites grid ---
+# `comp_ratio` is the raw float from evaluator; run.py pre-seeds feature_stats
+# to [1.0, 5.0] so the 3 bins stay fixed at roughly low/mid/high regimes.
+# `complexity` (code length) gives an orthogonal axis so rewrites of different
+# depth can coexist within the same regime.
+database:
+  population_size: 80
+  archive_size: 30
+  num_islands: 6
+
+  feature_dimensions:
+    - complexity
+    - comp_ratio
+  feature_bins:
+    complexity: 6
+    # Plan A: 3 → 8 bins. Finer Pareto frontier resolution across [1, 10]x.
+    comp_ratio: 8
+
+  elite_selection_ratio: 0.2
+  # Plan A: 0.25 → 0.35. More exploration so empty high-comp cells get
+  # sampled more often; pure-acc fitness has no intrinsic pull toward higher
+  # compression, so the search pressure has to come from the archive sampler.
+  exploration_ratio: 0.35
+  exploitation_ratio: 0.45
+
+  migration_interval: 3
+  migration_rate: 0.15
+
+  similarity_threshold: 0.98
+  random_seed: 42
+
+# --- Evaluator cascade ---
+# Stage-1 (compile + ratio smoke) has no LLM cost; admitted if combined_score
+# >= 0.5 (i.e. ratio in [1.0, 5.0]). Stage-2 is the full dual-task cascade.
+evaluator:
+  # stage2 makes multiple receiver calls per candidate; 4/10 stage2 calls
+  # timed out at 180s in the 4_20 smoke. 450s gives every receiver room at
+  # the llm.timeout=360s inner cap.
+  # calls for ext samples (B/C/D) + long-ctx local Q4 GGUF inference for the
+  # 22/280 D_ultralong samples at target_ratio=1.5x. Worst case per-candidate
+  # full S2+S3+S4 ≈ 150s + 450s + 900s = 1500s; plus ~100% headroom for
+  # rate-limit retry storms = 2700s. Inner cascade has its own C2 timeouts
+  # (S2=600s, S3=900s, S4=1200s) which fire FIRST under hangs, so this outer
+  # 2700s only triggers on genuine all-stage hangs.
+  timeout: 2700
+  cascade_evaluation: true
+  cascade_thresholds: [0.5]
+  # Memory peak ~9.5GB (main 2GB + 1 worker 1.5GB + lazy Q4_K_M 6GB on long
+  # prompts). Raise to 3 only when running:
+  #   (a) QWEN25_BACKEND=api  (no local model loaded), or
+  #   (b) QWEN25_BACKEND=hybrid|remote + QWEN25_REMOTE_URL=...  (shared server)
+  parallel_evaluations: 1
+  use_llm_feedback: false
+  enable_artifacts: true
+
+# --- Early stopping ---
+early_stopping_patience: null
+convergence_threshold: 0.001
+early_stopping_metric: "combined_score"

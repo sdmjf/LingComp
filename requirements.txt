@@ -1,0 +1,17 @@
+# Native MAP-Elites self-evolution
+numpy>=1.24
+pandas>=2.0
+openai>=1.0
+spacy>=3.7
+rouge-score>=0.1.2
+bert-score>=0.3.13
+torch>=2.0
+scikit-learn>=1.3
+tqdm>=4.0
+
+# Included alternative OpenEvolve runner and optional semantic/trace utilities
+PyYAML>=6.0
+dacite>=1.9
+sentence-transformers>=2.2
+nltk>=3.8
+h5py>=3.0

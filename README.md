@@ -38,6 +38,26 @@ Prompt compression can appear successful for different reasons. To make this dis
 
 This repo including various compressors in specific ratios. (1)Evolved compressor which perform well in the trainset. (2) We also using test set to obtain the better performance compressors in the test set.
 
+## Reproduce the native self-evolution
+
+The released evolution input is `data/evolution_train_data/train.csv`, the
+400-example CSV used by the native pilot experiments.
+
+```bash
+python -m pip install -r requirements.txt
+python -m spacy download en_core_web_sm
+
+export OPENROUTER_API_KEY=...  # receiver-model access
+export PROXY_BASE_URL=https://...  # OpenAI-compatible mutation/judge proxy
+export PROXY_API_KEY=...
+
+python search/run_experiment_mb.py --iterations 50
+```
+
+The first BERTScore evaluation downloads its pretrained model if it is not
+already present locally. See [search/README.md](search/README.md) for the
+search-specific options.
+
 ## Citation
 
 If you find our work useful, please cite:

@@ -1201,7 +1201,7 @@ def compute_dynamic_config(
 
 def parse_args():
     p = argparse.ArgumentParser(description="LLM Semantic Compression — Evolution")
-    p.add_argument("--csv", type=str, default="data/merged_v2/train.csv", help="Data CSV path")
+    p.add_argument("--csv", type=str, default="data/evolution_train_data/train.csv", help="Data CSV path")
     p.add_argument("--max-samples", type=int, default=100, help="Max samples to use (ignored if --max-qa/--max-summary are set)")
     p.add_argument("--max-qa", type=int, default=None, help="Per-task cap: max QA samples")
     p.add_argument("--max-summary", type=int, default=None, help="Per-task cap: max summary samples")

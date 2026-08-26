@@ -21,7 +21,7 @@ export PROXY_API_KEY=...
 python search/run_experiment_mb.py --iterations 50
 ```
 
-The default input is `data/merged_v2/train.csv`, the exact CSV used in the
+The default input is `data/evolution_train_data/train.csv`, the exact CSV used in the
 native self-evolution pilot experiments. To use another prepared CSV, pass it
 with `--csv PATH`.
 

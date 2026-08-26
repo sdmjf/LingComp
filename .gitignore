@@ -1,0 +1,11 @@
+# Operating-system and Python-generated files
+.DS_Store
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Generated experiment artifacts (the R2C notebook recreates these locally)
+baselines/R2C/cache/
+baselines/R2C/results/
+baselines/R2C/checkpoints/*
+!baselines/R2C/checkpoints/README.md

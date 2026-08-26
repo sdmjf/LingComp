@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# These R2C evaluation inputs are verified against byte-level hashes in
+# baselines/R2C/DATA_MANIFEST.json. Preserve their original line endings.
+baselines/R2C/data/** -text

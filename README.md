@@ -9,7 +9,7 @@ Jianfei Ma, Zhaoxin Feng, Emmanuele Chersoni, and Si Chen
 
 ## Overview
 
-This paper purposes a prompt-compression framework built on a simple premise: much of the information that matters in a prompt can be identified with linguistic knowledge, **without asking another language model to score every toke**.
+This paper purposes a natural language prompt-compression framework built on a simple premise: much of the information that matters in a prompt can be identified with linguistic knowledge, **without asking another language model to score every token**.
 
 Rather than running an LM during compression, we applies an evolved combination of deterministic lexical, syntactic, semantic, and discourse rules. The evolutionary search is performed offline; the selected compressor runs at deployment time using **CPU-side linguistic processing** only. This makes it a transparent and inference-free alternative to LM-scoring-based prompt compressors.
 
